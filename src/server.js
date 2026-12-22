@@ -1,57 +1,53 @@
 const http = require('http');
+const path = require('path');
 const express = require('express');
-const cors = require('cors');
 const { Server } = require('socket.io');
 require('dotenv').config();
 
-const pool = require('./config/db');
 const authRoutes = require('./routes/auth');
 const booksRoutes = require('./routes/books');
+const authorsRoutes = require('./routes/authors');
+const loansRoutes = require('./routes/loans');
 
 const app = express();
 const server = http.createServer(app);
-
 const io = new Server(server, {
-  cors: {
-    origin: process.env.CORS_ORIGIN || '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  },
+  cors: { origin: '*' }
 });
 
-app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
-app.use(express.json());
 app.set('io', io);
+app.use(express.json());
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Saglik kontrolu
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok' });
+  res.json({ status: 'ok', service: 'library-lending-api' });
 });
 
-// Rotalar
 app.use('/api/auth', authRoutes);
 app.use('/api/books', booksRoutes);
+app.use('/api/authors', authorsRoutes);
+app.use('/api/loans', loansRoutes);
 
-// Socket.io baglantilari
+// Merkezi hata yakalayici
+app.use((err, req, res, next) => {
+  console.error(err);
+  const status = err.status || 500;
+  res.status(status).json({ error: err.message || 'Sunucu hatasi olustu.' });
+});
+
 io.on('connection', (socket) => {
-  console.log('Yeni istemci baglandi:', socket.id);
-
-  socket.on('disconnect', () => {
-    console.log('Istemci ayrildi:', socket.id);
+  socket.emit('notification', {
+    type: 'connected',
+    message: 'Canli bildirim baglantisi kuruldu.',
+    timestamp: new Date().toISOString()
   });
 });
 
-const PORT = Number(process.env.PORT) || 3000;
-
-async function startServer() {
-  try {
-    await pool.testConnection();
-    server.listen(PORT, () => {
-      console.log(`Sunucu http://localhost:${PORT} adresinde calisiyor.`);
-    });
-  } catch (error) {
-    console.error('Sunucu baslatilamadi:', error.message);
-    process.exit(1);
-  }
+const PORT = process.env.PORT || 3000;
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`Sunucu http://localhost:${PORT} adresinde calisiyor.`);
+  });
 }
 
-startServer();
+module.exports = { app, server, io };
