@@ -25,3 +25,10 @@ Sunucu `http://localhost:3000` adresinde çalışırken aşağıdaki kontroller 
 - **Veritabanı Tutarlılığı:** Ödünç alımda `musait_adet` azaldı, kayıt `oduncte` oldu; iadede stok geri arttı ve durum `iade_edildi` olarak güncellendi.
 - **Socket.io İki Sekme Testi:** İki sekmede `http://localhost:3000` açıkken Sekme A'daki kitap/ödünç/iade işlemlerinin Sekme B'de sayfa yenilemeden (`F5` olmadan) güncellendiği gözlendi.
 - **Güvenlik ve Repo Kontrolü:** `.env` ve `node_modules` repoya dahil edilmedi; kimlik doğrulama ve rol kontrolleri doğrulandı.
+
+## Güvenlik Önlemleri
+- **Ortam değişkenleri ve gizli anahtarlar:** `.env` ve `node_modules/` `.gitignore` ile hariç tutulmuştur; şablon için `.env.example` kullanılmıştır ve hassas ayarlar kodda sabitlenmeden `process.env` üzerinden okunur.
+- **Parola güvenliği:** Kullanıcı parolaları düz metin yerine `bcrypt` ile hashlenerek saklanır.
+- **SQL enjeksiyonu koruması:** Veritabanı sorgularında parametreli ifadeler (`?` / prepared statements) kullanılır.
+- **Kimlik doğrulama ve yetkilendirme:** Korumalı API uçlarında oturum/token ve rol kontrolü uygulanır (`401`/`403`).
+- **Hata ve çıktı kontrolü:** Hata yanıtlarında dahili sistem detayları yerine sade mesajlar döndürülür.
