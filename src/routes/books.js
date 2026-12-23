@@ -1,7 +1,7 @@
 
      const express = require('express');
 const pool = require('../config/db');
-
+const { authRequired, requireRole } = require('../middleware/auth');
 const router = express.Router();
 
 // Tum kitaplari listele (GET /api/books)
@@ -23,7 +23,7 @@ router.get('/', async (req, res) => {
 });
 
 // Yeni kitap ekle (POST /api/books)
-router.post('/', async (req, res) => {
+router.post('/', authRequired, requireRole('personel'), async (req, res) => {
   try {
     const {
       baslik,
