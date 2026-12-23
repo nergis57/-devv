@@ -57,9 +57,18 @@ function initSocket() {
   socket = io();
 
   socket.on("books:updated", () => loadBooks());
+  socket.on("book:created", () => loadBooks());
   socket.on("loans:updated", () => {
     loadLoans();
     loadBooks();
+  });
+  socket.on("notification", (payload) => {
+    if (!payload?.type) return;
+    if (payload.type === "author_created") loadAuthors();
+    if (payload.type === "loan_created" || payload.type === "loan_returned") {
+      loadLoans();
+      loadBooks();
+    }
   });
 }
 
@@ -70,7 +79,7 @@ async function apiRequest(path, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || `İstek hatası (${res.status})`);
+    throw new Error(data.error || data.message || `İstek hatası (${res.status})`);
   }
   return data;
 }
@@ -80,14 +89,14 @@ loginForm.addEventListener("submit", async (e) => {
   authMessage.textContent = "";
   try {
     const email = document.getElementById("loginEmail").value.trim();
-    const password = document.getElementById("loginPassword").value;
+    const sifre = document.getElementById("loginPassword").value;
     const data = await apiRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, eposta: email, sifre }),
     });
     token = data.token || data.accessToken || "";
     localStorage.setItem("token", token);
-    setAuthState(true, data.user?.email || email);
+    setAuthState(true, data.user?.email || data.user?.eposta || email);
   } catch (err) {
     authMessage.textContent = err.message;
   }
@@ -97,17 +106,17 @@ registerForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   authMessage.textContent = "";
   try {
-    const name = document.getElementById("registerName").value.trim();
+    const ad_soyad = document.getElementById("registerName").value.trim();
     const email = document.getElementById("registerEmail").value.trim();
-    const password = document.getElementById("registerPassword").value;
+    const sifre = document.getElementById("registerPassword").value;
     const data = await apiRequest("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ ad_soyad, email, eposta: email, sifre }),
     });
     if (data.token) {
       token = data.token;
       localStorage.setItem("token", token);
-      setAuthState(true, data.user?.email || email);
+      setAuthState(true, data.user?.email || data.user?.eposta || email);
     } else {
       authMessage.textContent = "Kayıt tamamlandı, şimdi giriş yapabilirsiniz.";
     }
@@ -126,25 +135,26 @@ async function loadAuthors() {
   bookAuthorSelect.innerHTML = `<option value="">Yazar seçin</option>`;
 
   for (const author of authors) {
+    const authorName = author.ad_soyad || author.name || `Yazar #${author.id}`;
     const li = document.createElement("li");
     li.className = "list-item";
-    li.textContent = author.name;
+    li.textContent = authorName;
     authorsList.appendChild(li);
 
     const opt = document.createElement("option");
     opt.value = author.id;
-    opt.textContent = author.name;
+    opt.textContent = authorName;
     bookAuthorSelect.appendChild(opt);
   }
 }
 
 authorForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = authorNameInput.value.trim();
-  if (!name) return;
+  const ad_soyad = authorNameInput.value.trim();
+  if (!ad_soyad) return;
   await apiRequest("/api/authors", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ ad_soyad }),
   });
   authorNameInput.value = "";
   await loadAuthors();
@@ -160,8 +170,10 @@ async function loadBooks() {
     row.className = "list-item";
 
     const info = document.createElement("span");
-    const stock = book.stock ?? book.available_stock ?? 0;
-    info.textContent = `${book.title} — ${book.author_name || "Yazar #" + book.author_id} (Stok: ${stock})`;
+    const stock = book.musait_adet ?? book.stock ?? book.available_stock ?? 0;
+    const title = book.baslik || book.title || `Kitap #${book.id}`;
+    const authorLabel = book.yazar || book.author_name || `Yazar #${book.yazar_id ?? book.author_id}`;
+    info.textContent = `${title} — ${authorLabel} (Müsait: ${stock})`;
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -177,13 +189,18 @@ async function loadBooks() {
 
 bookForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const title = bookTitleInput.value.trim();
-  const authorId = Number(bookAuthorSelect.value);
-  const stock = Number(bookStockInput.value);
+  const baslik = bookTitleInput.value.trim();
+  const yazar_id = Number(bookAuthorSelect.value);
+  const adet = Number(bookStockInput.value);
 
   await apiRequest("/api/books", {
     method: "POST",
-    body: JSON.stringify({ title, authorId, author_id: authorId, stock }),
+    body: JSON.stringify({
+      baslik,
+      yazar_id,
+      toplam_adet: adet,
+      musait_adet: adet,
+    }),
   });
   bookTitleInput.value = "";
   bookStockInput.value = "1";
@@ -193,7 +210,7 @@ bookForm.addEventListener("submit", async (e) => {
 async function borrowBook(bookId) {
   await apiRequest("/api/loans", {
     method: "POST",
-    body: JSON.stringify({ bookId, book_id: bookId }),
+    body: JSON.stringify({ kitap_id: bookId }),
   });
   await Promise.all([loadBooks(), loadLoans()]);
 }
@@ -208,12 +225,17 @@ async function loadLoans() {
     row.className = "list-item";
 
     const info = document.createElement("span");
-    const status = loan.returned_at || loan.status === "returned" ? "İade Edildi" : "Ödünçte";
-    info.textContent = `${loan.book_title || "Kitap #" + loan.book_id} — ${status}`;
+    const isReturned =
+      Boolean(loan.iade_tarihi || loan.returned_at) ||
+      loan.durum === "iade_edildi" ||
+      loan.status === "returned";
+    const statusText = isReturned ? "İade Edildi" : "Ödünçte";
+    const bookTitle = loan.kitap_basligi || loan.book_title || `Kitap #${loan.kitap_id ?? loan.book_id}`;
+    info.textContent = `${bookTitle} — ${statusText}`;
 
     row.appendChild(info);
 
-    if (status === "Ödünçte") {
+    if (!isReturned) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = "İade Et";
@@ -247,3 +269,6 @@ if (token) {
 } else {
   setAuthState(false);
 }
+
+
+   
