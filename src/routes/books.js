@@ -7,8 +7,13 @@ const router = express.Router();
 router.get('/', async (req, res) => {
   try {
     const [books] = await pool.query(
-      'SELECT id, baslik, yazar, stok, created_at FROM kitaplar ORDER BY id DESC'
-    );
+  `SELECT k.id, k.baslik, k.isbn, k.yazar_id, y.ad_soyad AS yazar,
+          k.yayin_yili, k.kategori, k.toplam_adet, k.musait_adet,
+          k.aciklama, k.olusturma_tarihi
+   FROM kitaplar k
+   LEFT JOIN yazarlar y ON y.id = k.yazar_id
+   ORDER BY k.id DESC`
+);
     return res.json({ books });
   } catch (error) {
     console.error('Kitap listeleme hatasi:', error.message);
