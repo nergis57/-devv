@@ -1,0 +1,81 @@
+
+        <!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kütüphane Ödünç Takip Sistemi</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Kütüphane Ödünç Takip Sistemi</h1>
+    <div id="authStatus" class="auth-status">Giriş yapılmadı</div>
+  </header>
+
+  <main class="container">
+    <!-- Giriş / Kayıt -->
+    <section id="authSection" class="card">
+      <h2>Giriş Yap / Kayıt Ol</h2>
+      <div class="auth-grid">
+        <form id="loginForm" class="stack">
+          <h3>Giriş</h3>
+          <input type="email" id="loginEmail" placeholder="E-posta" required />
+          <input type="password" id="loginPassword" placeholder="Şifre" required />
+          <button type="submit">Giriş Yap</button>
+        </form>
+
+        <form id="registerForm" class="stack">
+          <h3>Kayıt</h3>
+          <input type="text" id="registerName" placeholder="Ad Soyad" required />
+          <input type="email" id="registerEmail" placeholder="E-posta" required />
+          <input type="password" id="registerPassword" placeholder="Şifre" required />
+          <button type="submit">Kayıt Ol</button>
+        </form>
+      </div>
+      <p id="authMessage" class="message"></p>
+    </section>
+
+    <!-- Uygulama Paneli -->
+    <section id="appSection" class="hidden">
+      <div class="toolbar">
+        <button id="logoutBtn" type="button">Çıkış Yap</button>
+      </div>
+
+      <div class="grid-2">
+        <section class="card">
+          <h2>Yazarlar</h2>
+          <form id="authorForm" class="inline-form">
+            <input type="text" id="authorName" placeholder="Yazar adı" required />
+            <button type="submit">Ekle</button>
+          </form>
+          <ul id="authorsList" class="list"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Kitap Ekle</h2>
+          <form id="bookForm" class="stack">
+            <input type="text" id="bookTitle" placeholder="Kitap adı" required />
+            <select id="bookAuthorId" required></select>
+            <input type="number" id="bookStock" placeholder="Stok adedi" min="0" value="1" required />
+            <button type="submit">Kitabı Kaydet</button>
+          </form>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Kitaplar</h2>
+        <div id="booksList" class="list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Ödünç İşlemleri</h2>
+        <div id="loansList" class="list"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
