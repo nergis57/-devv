@@ -1,6 +1,4 @@
-
-    
-     const express = require('express');
+const express = require('express');
 const pool = require('../config/db');
 const { authRequired, requireRole } = require('../middleware/auth');
 
@@ -159,12 +157,14 @@ router.post('/', authRequired, requireRole('personel'), async (req, res) => {
         ? Math.min(Number(rawAvailable), totalCount)
         : totalCount;
 
+    const trimmedTitle = baslik.trim();
+
     const [result] = await pool.query(
       `INSERT INTO kitaplar
         (baslik, isbn, yazar_id, yayin_yili, kategori, toplam_adet, musait_adet, aciklama)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        baslik.trim(),
+        trimmedTitle,
         isbn ? String(isbn).trim() : null,
         resolvedAuthorId,
         yayin_yili ? Number(yayin_yili) : null,
@@ -177,13 +177,21 @@ router.post('/', authRequired, requireRole('personel'), async (req, res) => {
 
     const io = req.app.get('io');
     if (io) {
-      io.emit('book:created', {
+      const payload = {
         id: result.insertId,
-        baslik: baslik.trim(),
+        baslik: trimmedTitle,
         yazar_id: resolvedAuthorId,
         yazar: resolvedAuthorName,
         toplam_adet: totalCount,
         musait_adet: availableCount,
+      };
+      io.emit('book:created', payload);
+      io.emit('notification:live', {
+        type: 'book:created',
+        title: 'Yeni kitap eklendi',
+        message: `${trimmedTitle} kataloğa eklendi.`,
+        data: payload,
+        timestamp: new Date().toISOString(),
       });
     }
 
@@ -323,7 +331,20 @@ async function handleUpdateBook(req, res) {
       [bookId]
     );
 
-    return res.json({ message: 'Kitap guncellendi.', book: updatedRows[0] });
+    const updatedBook = updatedRows[0];
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('book:updated', updatedBook);
+      io.emit('notification:live', {
+        type: 'book:updated',
+        title: 'Kitap güncellendi',
+        message: `${updatedBook.baslik} (müsait: ${updatedBook.musait_adet}/${updatedBook.toplam_adet})`,
+        data: updatedBook,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    return res.json({ message: 'Kitap guncellendi.', book: updatedBook });
   } catch (error) {
     console.error('Kitap guncelleme hatasi:', error.message);
     if (error.code === 'ER_DUP_ENTRY') {
@@ -347,6 +368,19 @@ router.delete('/:id', authRequired, requireRole('personel'), async (req, res) =>
     const [result] = await pool.query('DELETE FROM kitaplar WHERE id = ?', [bookId]);
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'Kitap bulunamadi.' });
+    }
+
+    const io = req.app.get('io');
+    if (io) {
+      const payload = { id: bookId };
+      io.emit('book:deleted', payload);
+      io.emit('notification:live', {
+        type: 'book:deleted',
+        title: 'Kitap silindi',
+        message: `Kitap #${bookId} katalogdan kaldırıldı.`,
+        data: payload,
+        timestamp: new Date().toISOString(),
+      });
     }
 
     return res.status(204).send();
