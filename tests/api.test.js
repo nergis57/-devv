@@ -1,7 +1,11 @@
+
 const request = require('supertest');
-const { app, server } = require('../src/server');
+const { app, server, io } = require('../src/server');
 
 afterAll((done) => {
+  if (io) {
+    io.close();
+  }
   if (server && server.listening) {
     server.close(done);
   } else {
@@ -13,6 +17,7 @@ describe('api testleri', () => {
   test('health 200', async () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
   });
 
   test('eksik kayit 400', async () => {
