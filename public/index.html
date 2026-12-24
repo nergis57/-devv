@@ -75,45 +75,6 @@
   </main>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script>
-    (function () {
-      if (typeof io === 'undefined') return;
-      const socket = io();
-
-      function showToast(text) {
-        let box = document.getElementById('live-toast-container');
-        if (!box) {
-          box = document.createElement('div');
-          box.id = 'live-toast-container';
-          box.style.cssText =
-            'position:fixed;top:16px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:340px;font-family:sans-serif;';
-          document.body.appendChild(box);
-        }
-        const toast = document.createElement('div');
-        toast.style.cssText =
-          'background:#1e293b;color:#f8fafc;padding:12px 14px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:14px;';
-        toast.textContent = text;
-        box.appendChild(toast);
-        setTimeout(() => toast.remove(), 4500);
-      }
-
-      socket.on('connect', () => {
-        showToast('Canlı bildirim bağlantısı aktif');
-      });
-
-      socket.on('book:created', (data) => {
-        showToast('Yeni kitap eklendi: ' + (data?.title || data?.baslik || 'Kayıt'));
-      });
-
-      socket.on('book:updated', (data) => {
-        showToast('Kitap güncellendi: ' + (data?.title || data?.baslik || 'Durum değişti'));
-      });
-
-      socket.on('book:deleted', (data) => {
-        showToast('Kitap silindi: ' + (data?.id || 'Kayıt'));
-      });
-    })();
-  </script>
   <script src="/app.js"></script>
 </body>
 </html>
